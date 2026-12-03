@@ -16,13 +16,15 @@ Web tool for DCS World modders that compiles ready-to-use **Standard Flight Mode
 The compiler follows the Master Suite v2.6 rules, validated with DCS AI flight tests on the [PTO'43] Modpack
 aircraft:
 
-- **Engine power** is entered as the **real takeoff power** in W. The Lua gets `N_indic_0 = P x 21.536 / Displ`, scaled
-  like the Merlin of ED's P-51D. Engines saved in your hangar with an older version kept the old indicated power:
+- **Engine power** is entered as the **real takeoff power** in W. The server derives `N_indic_0` from it,
+  scaled like the Merlin of ED's P-51D. Engines saved in your hangar with an older version kept the old indicated power:
   check that field.
 - **Supercharger type** (single stage, two stage / high altitude, low-altitude single stage) sets `k_adiab_1`,
-  `k_adiab_2` and `k_after_cool` with ED's values. "Manual" keeps your own coefficients.
+  `k_adiab_2` and `k_after_cool` following ED's own aircraft. "Manual" keeps your own coefficients.
 - **Cx0 trim** multiplies the whole Cx0 column (drag correction measured in flight).
 - Friction scales with power, and the AI speed caps are 250 / 212 m/s as in ED.
+
+Version history: [CHANGELOG.md](CHANGELOG.md).
 
 ## Architecture
 

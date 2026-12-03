@@ -6,10 +6,23 @@ Web tool for DCS World modders that compiles ready-to-use **Standard Flight Mode
 
 ## What it does
 
-- **Catalog mode (PRESET):** pick one of the 64 catalog aircraft (filter by theater: PTO / ETO), see its installed engine, and optionally apply quick overrides (`M_nominal`, `cx_brk`, `V_stall`, `Vmax_SL`, `Vy_max`).
-- **Modder mode (CUSTOM):** enter your own aircraft geometry, weights, speeds and coefficients, and either use one of the 34 catalog engines or define a CUSTOM engine (displacement, stroke, RPM, manifold pressures, propeller, firing order and more).
+- **Catalog mode (PRESET):** pick one of the 66 catalog aircraft (filter by theater: PTO / ETO), see its installed engine, and optionally apply quick overrides (`M_nominal`, `cx_brk`, `V_stall`, `Vmax_SL`, `Vy_max`).
+- **Modder mode (CUSTOM):** enter your own aircraft geometry, weights, speeds and coefficients, and either use one of the 37 catalog engines or define a CUSTOM engine (displacement, stroke, RPM, manifold pressures, propeller, firing order and more).
 - **My Hangar:** save your CUSTOM aircraft and engines in your browser (`localStorage`) and export or import them as a personal `.json` file. Nothing is sent to or stored on the server.
 - **Results:** summary metrics (wing loading, aspect ratio, Cy0, CyMax, Cx0, B4 at M0.24, Mzalfa, Mzalfadt, M_CR, M_DD, Ny limits, static thrust), an interactive drag polar (Chart.js), the 10-point Mach aerodynamic table, and the generated Lua with **Copy Clean Lua** and **Download `<Aircraft>_SFM.lua`** (plain UTF-8).
+
+## SFM v2.6
+
+The compiler follows the Master Suite v2.6 rules, validated with DCS AI flight tests on the [PTO'43] Modpack
+aircraft:
+
+- **Engine power** is entered as the **real takeoff power** in W. The Lua gets `N_indic_0 = P x 21.536 / Displ`, scaled
+  like the Merlin of ED's P-51D. Engines saved in your hangar with an older version kept the old indicated power:
+  check that field.
+- **Supercharger type** (single stage, two stage / high altitude, low-altitude single stage) sets `k_adiab_1`,
+  `k_adiab_2` and `k_after_cool` with ED's values. "Manual" keeps your own coefficients.
+- **Cx0 trim** multiplies the whole Cx0 column (drag correction measured in flight).
+- Friction scales with power, and the AI speed caps are 250 / 212 m/s as in ED.
 
 ## Architecture
 

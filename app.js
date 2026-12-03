@@ -10,6 +10,8 @@ const API_BASE_URL = "https://dcs-sfm-engine-api.onrender.com";
 // f(key, label, default, min, max, step, unit)
 const f = (k, l, d, min, max, step, u) => ({ k, l, d, min, max, step, u: u || "" });
 const txt = (k, l, d, max) => ({ k, l, d, text: true, max });
+// sel(key, label, default, [[value, text], ...]) - dropdown, sent as a string
+const sel = (k, l, d, options) => ({ k, l, d, options });
 
 const AIRCRAFT_TABS = [
   { id: "identity", label: "Identity", fields: [
@@ -68,6 +70,7 @@ const AIRCRAFT_TABS = [
     f("Roll_Retention_M060", "Roll retention at M0.60", 0.38, 0.05, 0.9, 0.01),
     f("pb_2V", "Roll helix angle (pb/2V)", 0.088, 0.02, 0.2, 0.001),
     f("Mzalfa", "Pitch stability (Mzalfa)", 4.355, 2, 9, 0.001),
+    f("Cx0_trim", "Cx0 trim (drag factor measured in DCS, 1 = none)", 1.0, 0.5, 2.0, 0.01),
   ]},
 ];
 
@@ -80,10 +83,16 @@ const ENGINE_TABS = [
     f("k_Eps", "Compression ratio", 7.0, 4, 12, 0.1),
     f("Nominal_RPM", "Nominal RPM", 2700, 1000, 5000, 1, "rpm"),
     f("Nmg", "Idle RPM", 22, 10, 45, 0.1, "%"),
-    f("N_indic_0", "Indicated power", 850000, 50000, 4000000, 1000, "W"),
+    f("N_indic_0", "Real takeoff power (N_indic_0 = P x 21.536 / Displ)", 850000, 50000, 4000000, 1000, "W"),
     txt("firing_order", "Firing order", "1-10-5-14-9-4-13-8-3-12-7-2-11-6", 120),
   ]},
   { id: "boost", label: "Supercharger", fields: [
+    sel("supercharger_type", "Supercharger type (v2.6)", "", [
+      ["", "Manual (use the k_adiab / k_after_cool below)"],
+      ["1S", "Single stage (0.023 / 0.045 / 0)"],
+      ["2S", "Two stage / high altitude (0.037923 / 0.0562 / 0.54)"],
+      ["1S_LOW", "Single stage, low altitude (0.019 / 0.042 / 0)"],
+    ]),
     f("k_boost", "Boost multiplier", 1.4, 1, 3.5, 0.01),
     f("hMaxEng", "Critical altitude", 5.5, 0, 14, 0.1, "km"),
     f("k_adiab_1", "Adiabatic coeff. stage 1", 0.0379, 0.005, 0.15, 0.0001),
@@ -134,6 +143,9 @@ const SUMMARY_CARDS = [
   ["Static Thrust", "thrust_sum_max_kgf", "kgf"],
   ["Vmax SL", "Vmax_SL_kmh", "km/h"],
   ["Vy max", "Vy_max_ms", "m/s"],
+  ["N_indic_0", "N_indic_0", "W"],
+  ["Supercharger", "supercharger_type", ""],
+  ["Cx0 trim", "Cx0_trim", ""],
 ];
 
 /* ------------------------------------------------------------------ */
@@ -263,6 +275,14 @@ function fieldNode(prefix, def) {
   const id = prefix + "_" + def.k;
   const wrap = el("div", { class: "field" });
   const label = el("label", { for: id, text: def.l + (def.u ? " [" + def.u + "]" : "") });
+  if (def.options) {
+    const select = el("select", { id, name: def.k });
+    def.options.forEach(([v, t]) => select.appendChild(el("option", { value: v, text: t })));
+    select.value = def.d;
+    wrap.appendChild(label);
+    wrap.appendChild(select);
+    return wrap;
+  }
   const input = el("input", { id, name: def.k });
   if (def.text) {
     input.type = "text";
@@ -305,7 +325,9 @@ function readForm(tabsDef, prefix) {
   for (const tab of tabsDef) {
     for (const d of tab.fields) {
       const inp = $(prefix + "_" + d.k);
-      if (d.text) {
+      if (d.options) {
+        out[d.k] = inp.value;
+      } else if (d.text) {
         out[d.k] = inp.value.trim();
       } else {
         if (inp.value === "") throw new Error(d.l + " is required.");
@@ -323,7 +345,7 @@ function writeForm(tabsDef, prefix, data) {
     for (const d of tab.fields) {
       if (data[d.k] === undefined || data[d.k] === null) continue;
       const inp = $(prefix + "_" + d.k);
-      inp.value = d.text ? String(data[d.k]) : Number(data[d.k]);
+      inp.value = d.text || d.options ? String(data[d.k]) : Number(data[d.k]);
     }
   }
 }
@@ -583,7 +605,8 @@ function sanitizeEntries(obj, tabsDef) {
     for (const [k, v] of Object.entries(entry)) {
       const d = allowed.get(k);
       if (!d) continue;
-      if (d.text && typeof v === "string") clean[k] = v.slice(0, d.max);
+      if (d.options && typeof v === "string") { if (d.options.some(([ov]) => ov === v)) clean[k] = v; }
+      else if (d.text && typeof v === "string") clean[k] = v.slice(0, d.max);
       else if (!d.text && typeof v === "number" && Number.isFinite(v)) clean[k] = v;
     }
     out[String(name).slice(0, 80)] = clean;
